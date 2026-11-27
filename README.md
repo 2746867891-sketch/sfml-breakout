@@ -1,6 +1,6 @@
 # Breakout（打砖块）
 
-一个用 **C++17 + SFML 2.5** 编写的窗口版打砖块游戏（课程设计级别的小项目）。
+一个用 **C++17 + SFML 2.5 / 2.6** 编写的窗口版打砖块游戏（课程设计级别的小项目）。
 
 - 全程 `sf::RenderWindow` / `sf::Event` / `sf::Clock` 实现游戏循环，**固定时间步长**更新，垂直同步 + 帧率上限，不忙等；
 - 所有图形都由 `sf::RectangleShape` / `sf::CircleShape` / `sf::ConvexShape` **程序化绘制**，不依赖任何图片、音频素材，克隆下来即可编译运行；
@@ -26,19 +26,23 @@
 ### Windows · 方案一（推荐，最省事）：官方预编译包
 
 1. 打开 <https://www.sfml-dev.org/download/sfml/2.6.1/>，下载 **Visual C++ 17 (2022) - 64-bit** 压缩包；
-2. 解压到没有空格和中文的路径，例如 `D:/libs/SFML-2.6.1`；
-3. 配置 CMake 时用 `-DSFML_DIR=D:/libs/SFML-2.6.1/lib/cmake/SFML` 指过去即可。
+2. 解压到**没有空格和中文**的目录，例如 `C:\libs\SFML-2.6.1`（下文统一用 `SFML_ROOT` 指代这个目录，换成你自己的路径即可）；
+3. 配置 CMake 时把 `SFML_ROOT` 指过去：`-DSFML_DIR=%SFML_ROOT%\lib\cmake\SFML`。
 
 不需要改环境变量：构建脚本会把 `sfml-graphics.dll` 等运行库自动拷到 exe 旁边。
 
+> 判断路径对不对：该目录下应该能看到 `include\SFML\Graphics.hpp`、`lib\cmake\SFML\SFMLConfig.cmake`、`bin\sfml-graphics-2.dll` 这三样。
+
 ### Windows · 方案二：vcpkg（需锁定 2.6.1）
 
-在 **“Developer Command Prompt for VS”** 中：
+在 **“Developer Command Prompt for VS”** 中，把 vcpkg 装到任意英文目录（下文用 `VCPKG_ROOT` 指代）：
 
 ```bat
-git clone https://github.com/microsoft/vcpkg
-cd vcpkg
-.\bootstrap-vcpkg.bat
+:: 只需改这一行：vcpkg 想放在哪
+set VCPKG_ROOT=C:\tools\vcpkg
+
+git clone https://github.com/microsoft/vcpkg %VCPKG_ROOT%
+%VCPKG_ROOT%\bootstrap-vcpkg.bat
 ```
 
 然后在**项目根目录**新建一个 `vcpkg.json`，把版本钉在 2.6.1：
@@ -54,13 +58,13 @@ cd vcpkg
 
 ```bat
 :: 在本项目目录下执行（清单模式会自动安装 2.6.1）
-D:\tools\vcpkg\vcpkg install
+%VCPKG_ROOT%\vcpkg install
 
 :: 配置时传入 vcpkg 工具链
-cmake -B build -DCMAKE_TOOLCHAIN_FILE=D:/tools/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake
 ```
 
-如果之前已经用 vcpkg 装过 3.x，先执行 `vcpkg remove sfml:x64-windows` 再重装，避免 CMake 找到 3.x 的配置。
+如果之前已经用 vcpkg 装过 3.x，先执行 `%VCPKG_ROOT%\vcpkg remove sfml:x64-windows` 再重装，避免 CMake 找到 3.x 的配置。
 
 ### Linux（Debian / Ubuntu）
 
@@ -74,19 +78,28 @@ Fedora：`sudo dnf install gcc-c++ cmake SFML-devel`；Arch：`sudo pacman -S ba
 
 ## 3. 编译与运行
 
+先把仓库拿到本地，再按你的平台选一组命令：
+
+```bash
+git clone https://github.com/2746867891-sketch/sfml-breakout.git
+cd sfml-breakout
+```
+
 ### Windows（Visual Studio 生成器，多配置）
 
 ```bat
-cd 项目根目录
+:: 只需改这一行：指向你解压 SFML 2.6.1 的目录
+set SFML_ROOT=C:\libs\SFML-2.6.1
 
-:: 方式 A：使用官方预编译包
-cmake -B build -DSFML_DIR=D:/libs/SFML-2.6.1/lib/cmake/SFML
-
-:: 方式 B：使用 vcpkg 工具链
-cmake -B build -DCMAKE_TOOLCHAIN_FILE=D:/tools/vcpkg/scripts/buildsystems/vcpkg.cmake
-
+cmake -B build -DSFML_DIR=%SFML_ROOT%\lib\cmake\SFML
 cmake --build build --config Release
 .\build\Release\breakout.exe
+```
+
+如果改用 vcpkg，把第一行换成 `set VCPKG_ROOT=C:\tools\vcpkg`，配置命令换成：
+
+```bat
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake
 ```
 
 > 如果第一步报 `No CMAKE_CXX_COMPILER could be found`（多见于 Visual Studio 装在含中文的路径下），改用 Ninja 生成器，见文末常见问题。
@@ -94,7 +107,8 @@ cmake --build build --config Release
 ### Windows（MinGW / MSYS2，单配置）
 
 ```bat
-cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DSFML_DIR=D:/libs/SFML-2.6.1/lib/cmake/SFML
+set SFML_ROOT=C:\libs\SFML-2.6.1
+cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DSFML_DIR=%SFML_ROOT%\lib\cmake\SFML
 cmake --build build
 .\build\breakout.exe
 ```
@@ -162,6 +176,9 @@ cmake --build build -j
 ├── CMakeLists.txt          # 构建脚本：C++17 / find_package(SFML 2.5) / DLL 拷贝
 ├── README.md
 ├── .gitignore
+├── .gitattributes          # 统一换行符，避免 Windows / Linux 整文件 diff
+├── docs/
+│   └── screenshot.png      # 运行截图（README 顶部引用）
 └── src/
     ├── main.cpp            # 程序入口，异常兜底
     ├── Game.h / Game.cpp   # 主控：窗口、状态机、固定步长循环、碰撞、关卡、道具、HUD
@@ -185,12 +202,16 @@ cmake --build build -j
 ```cpp
 while (window.isOpen()) {
     processEvents();
-    float frameTime = std::min(clock.restart().asSeconds(), 0.1f);  // 卡顿保护
+
+    float frameTime = frameClock.restart().asSeconds();
+    if (frameTime > 0.1f) frameTime = 0.1f;   // 卡顿保护：单帧最多累计 0.1s
     accumulator += frameTime;
+
     while (accumulator >= 1.0f / 120.0f) {   // 固定 120Hz 逻辑步长
         update(1.0f / 120.0f);
         accumulator -= 1.0f / 120.0f;
     }
+
     render();
 }
 ```
@@ -235,14 +256,15 @@ HUD 文字使用系统字体（Windows `msyh.ttc` / `arial.ttf`，Linux `DejaVuS
 ## 9. 常见问题
 
 **Q：`find_package(SFML 2.5 ...)` 报 “Could not find a configuration file”？**
-A：三种可能：① 没装 SFML；② 装的是 SFML 3.x（版本不匹配）；③ 路径没指对。用 `-DSFML_DIR=<SFML>/lib/cmake/SFML` 显式指定，并确认装的是 2.5 / 2.6。
+A：三种可能：① 没装 SFML；② 装的是 SFML 3.x（版本不匹配）；③ 路径没指对。用 `-DSFML_DIR=<你的SFML目录>/lib/cmake/SFML` 显式指定（等价写法：`-DCMAKE_PREFIX_PATH=<你的SFML目录>`），并确认 `SFMLConfig.cmake` 确实在 `lib/cmake/SFML` 下。
 
 **Q：配置时报 `No CMAKE_CXX_COMPILER could be found` 或 `The CXX compiler identification is unknown`？**
-A：多半是 Visual Studio 装在**含中文或空格**的目录（例如 `E:\vs\新建文件夹`），VS 生成器写进工程文件的编译器路径会因编码问题失效。两个办法：
+A：多半是 Visual Studio 装在**含中文或空格**的目录（例如 `C:\软件\Visual Studio`），VS 生成器写进工程文件的编译器路径会因编码问题失效。两个办法：
 
 ```bat
 :: 办法一（推荐）：用 Ninja 生成器，在 “x64 Native Tools Command Prompt for VS” 里执行
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSFML_DIR=D:/libs/SFML-2.6.1/lib/cmake/SFML
+set SFML_ROOT=C:\libs\SFML-2.6.1
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSFML_DIR=%SFML_ROOT%\lib\cmake\SFML
 cmake --build build
 .\build\breakout.exe
 ```
